@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 412" fill="none" stroke="#262222" stroke-width="3.2" stroke-linejoin="round">
+  <defs>
+    <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" stroke="none" fill="#d9d4ca"/>
+    </pattern>
+    <g id="unit">
+      <path fill="#fffdf8" d="M75 110 221 34 373 110 224 190Z"/>
+      <path fill="#ebe7df" d="M75 110 224 190V245L75 165Z"/>
+      <path fill="#302b2b" d="M224 190 373 110V165L224 245Z"/>
+      <path d="M97 146 159 179" stroke-width="7" stroke-linecap="round"/>
+      <path d="M258 189 258 211M269 183 269 205M280 177 280 199M291 171 291 193M302 165 302 187" stroke="#fffdf8" stroke-width="3.5"/>
+      <ellipse cx="198" cy="203" rx="6" ry="8" fill="#ff544c" transform="rotate(-23 198 203)"/>
+    </g>
+  </defs>
+  <rect x="4" y="4" width="440" height="404" fill="url(#grid)" stroke="none"/>
+  <path d="M65 269 223 186 387 269 224 360Z" fill="#d9d2c8" stroke="none" transform="translate(0 21)"/>
+  <use href="#unit" y="119"/><use href="#unit" y="59.5"/><use href="#unit"/>
+  <path d="M224 73C215 84 172 98 174 114C178 146 266 148 274 115C278 99 235 85 224 73Z" fill="#ee423b"/>
+  <path d="M193 112Q197 123 217 124" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

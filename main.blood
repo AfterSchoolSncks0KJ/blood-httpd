@@ -1,0 +1,108 @@
+namespace webserver
+
+// Reject unknown addresses so a typo cannot expose the server to other hosts.
+fn bind_address(host: str) -> u32 fails { std.Malformed } {
+    match host {
+        "127.0.0.1" => http.LOOPBACK
+        "0.0.0.0" => http.ANY_ADDR
+        _ => fail std.Malformed { at: 0 }
+    }
+}
+
+fn parse_port(value: str) -> u16 fails { std.Malformed } {
+    let n = std.num.parse_u64(value) ?? 0
+    if n == 0 || n > 65535 { fail std.Malformed { at: 0 } }
+    n.to_u16()
+}
+
+fn static_file(req: http.Request) -> http.Response needs { std.sys.Fs } {
+    // serve_file validates the path segments and decodes each one exactly once.
+    let path = std.text.from_utf8_slice(req.path()) ?? return http.Response.status(400)
+    http.serve_file(std.path.OsPath.from_str("public"), path, req, http.FileOptions {
+        symlinks: .Forbid,
+        dotfiles: .Forbid,
+        max_buffered_bytes: 8 * 1024 * 1024,
+        cache_control: .Some("no-cache"),
+        sniff_content_type: false,
+    })
+}
+
+layer Website: http.App needs { std.sys.Fs } {
+    fn routes(mut router: http.RouterBuilder) fails { http.RouteConflict } {
+        router.add(.Get, "/health", 1)?
+        router.add(.Get, "/", 2)?
+        router.add(.Get, "/*path", 3)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        if req.route_id == 1 {
+            return http.Response.text(200, "{\"status\":\"ok\"}\n")
+                .with_content_type("application/json")
+                .with_header("Cache-Control", "no-store")
+        }
+        static_file(req)
+    }
+}
+
+pub fn main() -> u8 fails { http.RouteConflict } {
+    provide { std.sys.Host, Website } {
+        let host = std.os.env("BLOOD_HOST") ?? "127.0.0.1"
+        let port_text = std.os.env("PORT") ?? "8080"
+        let addr = bind_address(host) ?? {
+            std.sys.Stdio.eprintln("Set BLOOD_HOST to 127.0.0.1 or 0.0.0.0.")
+            return 1
+        }
+        let port = parse_port(port_text) ?? {
+            std.sys.Stdio.eprintln("Set PORT to a number between 1 and 65535.")
+            return 1
+        }
+        let root = std.sys.Fs.stat_os(std.path.OsPath.from_str("public")) ?? {
+            std.sys.Stdio.eprintln("Cannot access public/. Start the server from the project directory.")
+            return 1
+        }
+        if root.kind != std.sys.FileKind.Dir {
+            std.sys.Stdio.eprintln("The public/ folder must be a directory. Symbolic links are disabled.")
+            return 1
+        }
+        let listener = try { http.listen_on(addr, port)? } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("Cannot listen on $host:$port. ${kind.message()}.")
+                if kind is .Other { code } {
+                    if code == std.os.EADDRINUSE {
+                        std.sys.Stdio.eprintln("Choose a free port by setting PORT before starting the server.")
+                    }
+                }
+                return 1
+            }
+        }
+        defer { std.sys.Net.close(move listener) ?? () }
+        let signals = try { std.sys.Signals.open([.Int, .Term])? } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("Cannot monitor shutdown signals. ${kind.message()}.")
+                return 1
+            }
+        }
+        defer signals.close() ?? ()
+        std.sys.Stdio.eprintln("Serving public/ at http://$host:$port/")
+        let options = http.ServeOptions {
+            max_conns: 128,
+            config: http.Config {
+                max_body: 65536,
+                idle_ms: 15000,
+                read_progress_ms: 5000,
+                max_requests: 100,
+            },
+        }
+        try {
+            http.serve_on_signals(listener, signals, options, { _ => .Continue })?
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("The HTTP server stopped. ${kind.message()}.")
+                return 1
+            }
+            _ => ?
+        }
+        0
+    }
+}

@@ -1,0 +1,31 @@
+:root { color-scheme: light; background: #fbfaf6; color: #262222; font: 18px/1.6 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: auto; width: min(1120px, 88%); min-height: 100vh; display: flex; flex-direction: column; }
+header, footer, main, .actions, .brand { display: flex; align-items: center; }
+header, footer, main { justify-content: space-between; }
+header, footer { padding: 1.25rem 0; font-size: .85rem; }
+header { border-bottom: 1px solid #dcd7cf; }
+.brand { gap: .55rem; font-size: 1.4rem; font-weight: 780; letter-spacing: -.05em; }
+footer { border-top: 1px solid #dcd7cf; color: #625e59; }
+main { flex: 1; padding: 3rem 0; gap: 1.5rem; }
+section { max-width: 32rem; }
+.label { color: #a52c27; font: bold .8rem/1.4 monospace; text-transform: uppercase; letter-spacing: .12em; }
+h1 { margin: .25em 0; font-size: clamp(3rem, 7.3vw, 5.7rem); line-height: 1.02; letter-spacing: -.065em; }
+h1 span { color: #e13a33; }
+p { color: #55504c; max-width: 26rem; text-wrap: pretty; }
+code { font: .9em/1.4 ui-monospace, monospace; }
+p code { color: #262222; background: #efebe5; padding: .11em .25em; border-radius: .2em; }
+.actions { flex-wrap: wrap; gap: 1rem; margin-top: 2rem; font-size: .9rem; }
+a { display: inline-flex; gap: 1.2em; border-radius: .55rem; padding: .75em 1.15em; background: #262222; color: white; text-decoration: none; font-weight: 600; }
+a:hover { background: #a52c27; }
+a:focus-visible { outline: 3px solid #e13a33; outline-offset: 4px; }
+#status { font: .85em ui-monospace, monospace; color: #94322c; }
+#status.ok { color: #16603d; }
+#status:not(:empty)::before { content: ""; display: inline-block; vertical-align: .1em; margin-right: .55em; width: .56em; height: .56em; border-radius: 50%; background: currentColor; }
+main .illustration { width: 43%; height: auto; }
+@media (max-width: 760px) {
+  main { flex-direction: column; justify-content: center; align-items: flex-start; padding: 1.75rem 0; }
+  main .illustration { width: min(72%, 290px); align-self: center; }
+  .actions { margin-top: 1.35rem; }
+  header, footer { padding: 1rem 0; font-size: .75rem; }
+}

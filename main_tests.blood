@@ -1,0 +1,41 @@
+namespace webserver
+
+test "Port range and IPv4 binding" {
+    assert parse_port("8080")? == 8080
+    assert parse_port("65535")? == 65535
+    assert (parse_port("0") ?? 7) == 7
+    assert (parse_port("65536") ?? 7) == 7
+    assert (parse_port("abc") ?? 7) == 7
+    assert bind_address("127.0.0.1")? == http.LOOPBACK
+    assert bind_address("0.0.0.0")? == http.ANY_ADDR
+    assert (bind_address("invalid") ?? 42) == 42
+}
+
+test "Health check, HTTP methods and missing files" {
+    provide { std.sys.MemFs, Website } {
+        let status = http.call(.Get, "/health?probe=1")
+        assert status.status == 200
+        assert status.content_type == "application/json"
+        assert std.text.from_utf8_slice(status.body.as_bytes())? == "{\"status\":\"ok\"}\n"
+        assert http.call(.Head, "/health").status == 200
+        assert http.call(.Post, "/health").status == 405
+        assert http.call(.Get, "/missing.txt").status == 404
+    }
+}
+
+test "Home page, byte ranges and hidden files" {
+    provide { std.sys.MemFs, Website } {
+        std.sys.Fs.create_dir("public")?
+        std.sys.write_text("public/index.html", "Home page")?
+        std.sys.write_text("public/.hidden", "private")?
+        let page = http.call(.Get, "/?version=1")
+        assert page.status == 200
+        assert std.text.from_utf8_slice(page.body.as_bytes())? == "Home page"
+        let part = http.call(.Get, "/index.html", "Range: bytes=0-4\r\n")
+        assert part.status == 206
+        assert std.text.from_utf8_slice(part.body.as_bytes())? == "Home "
+        assert http.call(.Get, "/.hidden").status == 404
+        assert http.call(.Get, "/%2ehidden").status == 404
+        assert http.call(.Post, "/index.html").status == 405
+    }
+}

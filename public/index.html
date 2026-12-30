@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbfaf6">
+  <title>blood-httpd</title>
+  <link rel="icon" href="/drop.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/status.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img width="24" height="32" src="/drop.svg" alt="">blood-httpd</div>
+    <code id="host">Web Server</code>
+  </header>
+  <main>
+    <section>
+      <p class="label">HTTP server</p>
+      <h1>Your server<br>is running<span>.</span></h1>
+      <p>Edit <code>public/index.html</code> to make this page your own. Refresh your browser to see the changes.</p>
+      <div class="actions">
+        <a href="/health">Check status <span aria-hidden="true">↗</span></a>
+        <span id="status" role="status"></span>
+      </div>
+    </section>
+    <img class="illustration" src="/server.svg" width="448" height="412" alt="">
+  </main>
+  <footer><span>blood-httpd</span><code>GET /health</code></footer>
+</body>
+</html>
