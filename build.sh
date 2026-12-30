@@ -2,6 +2,11 @@
 # Build from source with the Blood version pinned in package.blood.
 set -eu
 cd "$(dirname "$0")"
+case "${1:-}" in
+  "") ;;
+  --https) command -v go >/dev/null || { echo "Install Go 1.22 or later for HTTPS." >&2; exit 1; } ;;
+  *) echo "Usage: ./build.sh [--https]" >&2; exit 1 ;;
+esac
 version=0.0.27
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64)
@@ -45,4 +50,9 @@ fi
 "$compiler" check --frozen
 "$compiler" test --frozen
 BLOOD_CPU=generic "$compiler" build --release --frozen -o blood-httpd
-echo "Build complete. Run ./blood-httpd to start the server."
+if [ "${1:-}" = --https ]; then
+  (cd tlsbridge && CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../blood-https .)
+  echo "HTTPS build complete. Set TLS_CERT_FILE and TLS_KEY_FILE, then run ./blood-https."
+else
+  echo "HTTP build complete. Run ./blood-httpd to start the server."
+fi

@@ -2,7 +2,7 @@
 
 # blood-httpd
 
-A lightweight HTTP/1.1 server written in [Blood](https://github.com/anomalyco/blood) for serving static sites on Linux.
+A lightweight static HTTP/1.1 server for Linux written in [Blood](https://github.com/anomalyco/blood), with an optional HTTPS listener.
 
 Put a site in `public/` and start the server. It listens on `127.0.0.1:8080` by default, serves directory index pages, and supports conditional requests, single byte ranges, and graceful shutdown.
 
@@ -34,7 +34,22 @@ cd blood-httpd
 
 Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Edit `public/index.html` and refresh the browser to see your changes. Press **Ctrl+C** to stop the server.
 
-## Try it
+## HTTPS
+
+The HTTPS launcher starts the Blood application on a private Unix socket. It uses Go's standard TLS library and defaults to **TLS 1.2 and 1.3** on `127.0.0.1:8443`. Both executables are included in the `blood-httpd-https-linux-amd64.tar.gz` archive. Extract it in a fresh directory to keep an existing site intact.
+
+From source, install `golang-go` and `openssl` alongside the normal build dependencies and run `./build.sh --https`. With both executables in place, run the following for a local test.
+
+```sh
+./dev-cert.sh
+TLS_CERT_FILE=certs/cert.pem TLS_KEY_FILE=certs/key.pem ./blood-https
+```
+
+In another terminal, run `curl --cacert certs/cert.pem https://127.0.0.1:8443/health`.
+
+The [HTTPS guide](docs/https.md) covers existing certificates, a dedicated systemd service, TLS version limits, and isolated compatibility testing with deprecated TLS 1.1. TLS 1.0 is always disabled.
+
+## Try HTTP
 
 In another terminal, check the process and request just the first five bytes of the sample page.
 
@@ -71,7 +86,7 @@ PORT=9090 ./blood-httpd
 See the [Linux guide](docs/linux.md) for SSH access, systemd setup, and troubleshooting.
 
 > [!IMPORTANT]
-> Use this project for development and testing. Blood is in [early pre-alpha](https://github.com/anomalyco/blood/tree/v0.0.27#readme). This server uses plain HTTP without authentication. Keep the local binding for remote testing and connect over SSH.
+> Use this project for development and testing. Blood is in [early pre-alpha](https://github.com/anomalyco/blood/tree/v0.0.27#readme). The standalone `blood-httpd` process uses plain HTTP. Neither mode provides application login. Keep the loopback binding for local tests.
 
 The server buffers up to 8 MiB per file or requested range. It blocks dotfiles, symbolic links, and directory listings. Only trusted users should have write access to `public/` and its parents. Server-side scripts are served as static files, so keep secrets and private code outside the site directory.
 
@@ -82,15 +97,15 @@ The application lives in `main.blood`. The tests in `main_tests.blood` cover por
 ```sh
 ./build.sh     # Check, unit-test and compile
 ./test.sh      # Run HTTP checks against a temporary loopback server
-./package.sh   # Write a Linux archive and checksum to dist/
+./package.sh   # Write an HTTP archive and checksum to dist/
 ```
 
 The HTTP tests use port 18080. To choose another port, run `TEST_PORT=18081 ./test.sh`. The packaging script includes the sample site's five named files. Run it from a clean checkout before distributing a build.
 
-GitHub Actions runs the checks on Ubuntu for pushes to `main` and pull requests. Publication is manual.
+Use `./build.sh --https` and `./package.sh --https` to include the TLS launcher. GitHub Actions checks HTTP and HTTPS on Ubuntu for pushes to `main` and pull requests. Publication is manual.
 
 ## License
 
 Copyright © 2026 [AfterSchoolSncks0KJ](https://github.com/AfterSchoolSncks0KJ). Released under the [MIT License](LICENSE).
 
-The Blood components have their own [license and notices](licenses/blood/).
+See the separate [Blood notices](licenses/blood/) and [Go license](licenses/go/LICENSE).

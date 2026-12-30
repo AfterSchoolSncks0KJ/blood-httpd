@@ -45,8 +45,49 @@ layer Website: http.App needs { std.sys.Fs } {
     }
 }
 
+// The optional TLS listener starts this same application on a private Unix
+// socket. In this mode Blood never opens a plaintext TCP port.
+fn serve_socket(path: str, config: http.Config) -> u8
+    needs { http.App, std.sys.Net, std.sys.Unix, std.sys.Signals, std.sys.Poll, std.sys.Clock, std.sys.Stdio }
+    fails { http.RouteConflict } {
+    let signals = try { std.sys.Signals.open([.Int, .Term])? } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("Cannot monitor shutdown signals. ${kind.message()}.")
+            return 1
+        }
+    }
+    defer signals.close() ?? ()
+    let (server, handle) = try {
+        http.BoundServer.bind_unix(path, http.ServerConfig { max_conns: 128, config })?
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("Cannot open the private HTTP socket. ${kind.message()}.")
+            return 1
+        }
+    }
+    defer handle.release()
+    provide { http.Exchange.FromApp, http.Ticker.None, http.SseHub.None, http.WorkerLane.None, http.PipeLane.None } {
+        try {
+            server.run_unix_on_signals(signals)?
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("Private HTTP socket stopped. ${kind.message()}.")
+                return 1
+            }
+            _ => ?
+        }
+    }
+    0
+}
+
 pub fn main() -> u8 fails { http.RouteConflict } {
     provide { std.sys.Host, Website } {
+        // A mistaken invocation must never silently serve HTTP instead of HTTPS.
+        if std.os.env_bytes("TLS_CERT_FILE") is .Some(_) || std.os.env_bytes("TLS_KEY_FILE") is .Some(_)
+            || std.os.env_bytes("TLS_MIN_VERSION") is .Some(_) || std.os.env_bytes("TLS_MAX_VERSION") is .Some(_) {
+            std.sys.Stdio.eprintln("TLS settings detected. Run ./blood-https to use HTTPS.")
+            return 1
+        }
         let host = std.os.env("BLOOD_HOST") ?? "127.0.0.1"
         let port_text = std.os.env("PORT") ?? "8080"
         let addr = bind_address(host) ?? {
@@ -64,6 +105,20 @@ pub fn main() -> u8 fails { http.RouteConflict } {
         if root.kind != std.sys.FileKind.Dir {
             std.sys.Stdio.eprintln("The public/ folder must be a directory. Symbolic links are disabled.")
             return 1
+        }
+        let config = http.Config {
+            max_body: 65536,
+            idle_ms: 15000,
+            read_progress_ms: 5000,
+            max_requests: 100,
+        }
+        if std.os.env_bytes("BLOOD_HTTP_SOCKET") is .Some(_) {
+            let socket = std.sys.Env.var("BLOOD_HTTP_SOCKET") ?? ""
+            if socket == "" {
+                std.sys.Stdio.eprintln("The private HTTP socket path cannot be empty.")
+                return 1
+            }
+            return serve_socket(socket, config)?
         }
         let listener = try { http.listen_on(addr, port)? } catch {
             std.sys.IoError { kind, .. } => {
@@ -87,12 +142,7 @@ pub fn main() -> u8 fails { http.RouteConflict } {
         std.sys.Stdio.eprintln("Serving public/ at http://$host:$port/")
         let options = http.ServeOptions {
             max_conns: 128,
-            config: http.Config {
-                max_body: 65536,
-                idle_ms: 15000,
-                read_progress_ms: 5000,
-                max_requests: 100,
-            },
+            config,
         }
         try {
             http.serve_on_signals(listener, signals, options, { _ => .Continue })?

@@ -1,6 +1,6 @@
 # Running blood-httpd on Linux
 
-Run the executable from the directory containing `public/`. Use an unprivileged account. The default listener accepts local IPv4 connections on port 8080.
+Run the executable from the directory containing `public/`. Use an unprivileged account. The default HTTP listener accepts local IPv4 connections on port 8080. For the HTTPS listener on port 8443, follow the [HTTPS guide](https.md).
 
 ## Connect to a remote server
 
